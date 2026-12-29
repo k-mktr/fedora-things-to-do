@@ -3,6 +3,8 @@ import json
 import os
 import sys
 import unittest
+import urllib.error
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -82,12 +84,39 @@ class TestClassify(unittest.TestCase):
     def test_botwall_medium(self):
         self.assertEqual(cf.classify_status(403, "medium.com")[0], "botwall")
         self.assertEqual(cf.classify_status(403, "rpmfusion.org")[0], "botwall")
+        self.assertEqual(cf.classify_status(403, "downloads.sourceforge.net")[0], "botwall")
 
     def test_403_other_host_is_unknown(self):
         self.assertEqual(cf.classify_status(403, "some-host.example")[0], "unknown")
 
     def test_5xx_unknown(self):
         self.assertEqual(cf.classify_status(503, "example.com")[0], "unknown")
+
+
+class TestFlatpakApi(unittest.TestCase):
+    """The v2 appstream API takes no bulk POST anymore (HTTP 405) - one GET per id."""
+
+    def _resp(self, body: bytes, status: int = 200):
+        resp = mock.MagicMock()
+        resp.status = status
+        resp.read.return_value = body
+        resp.__enter__.return_value = resp
+        resp.__exit__.return_value = False
+        return resp
+
+    def test_get_per_app_id(self):
+        resp = self._resp(b'{"id": "org.a.A"}')
+        with mock.patch.object(cf.urllib.request, "urlopen", return_value=resp) as uo:
+            self.assertEqual(cf.check_flatpak_id("org.a.A")[0], "ok")
+        req = uo.call_args[0][0]
+        self.assertEqual(req.get_method(), "GET")
+        self.assertEqual(req.full_url, "https://flathub.org/api/v2/appstream/org.a.A")
+
+    def test_404_is_dead(self):
+        err = urllib.error.HTTPError("https://flathub.org/api/v2/appstream/org.x.X", 404,
+                                     "Not Found", {}, None)
+        with mock.patch.object(cf.urllib.request, "urlopen", side_effect=err):
+            self.assertEqual(cf.check_flatpak_id("org.x.X")[0], "dead")
 
 
 class TestReport(unittest.TestCase):

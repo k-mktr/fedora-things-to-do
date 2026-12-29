@@ -51,7 +51,7 @@ URL_SHELL_VARS = {
 DIR_URL_CHARS = "/"
 
 # Hosts answering 403 to scripted clients even for perfectly alive resources.
-BOT_WALL_HOSTS = {"medium.com", "rpmfusion.org"}
+BOT_WALL_HOSTS = {"medium.com", "rpmfusion.org", "sourceforge.net"}
 
 DEAD_CODES = {404, 410}
 
@@ -165,15 +165,13 @@ def check_flatpak_id(app_id: str, timeout: int = 10) -> Tuple[str, str]:
     """Check one Flatpak id against Flathub (v2 appstream API). Never raises."""
     try:
         req = urllib.request.Request(
-            FLATHUB_APPSTREAM_V2,
-            data=json.dumps({"ids": [app_id]}).encode(),
-            headers={"User-Agent": UA, "Content-Type": "application/json"},
-            method="POST")
+            f"{FLATHUB_APPSTREAM_V2}/{urllib.parse.quote(app_id)}",
+            headers={"User-Agent": UA})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             body = r.read()
             if r.status == 200:
-                found = json.loads(body) if body else []
-                if app_id in found:
+                found = json.loads(body) if body else {}
+                if isinstance(found, dict) and found.get("id") == app_id:
                     return "ok", "in Flathub appstream"
                 return "dead", "not in Flathub appstream"
             return classify_status(r.status, "flathub.org")

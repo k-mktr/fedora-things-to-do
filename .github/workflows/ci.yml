@@ -20,11 +20,8 @@ jobs:
       - name: Install dependencies
         run: pip install streamlit pytest
 
-      - name: Validate nattd.json structure
-        run: python -m pytest tests/test_nattd_structure.py -v
-
-      - name: Builder end-to-end tests
-        run: python -m pytest tests/test_builder.py -v
+      - name: Test suite (structure, builder, freshness, profiles, UX)
+        run: python -m pytest tests/ -v
 
       - name: Shell syntax check (template + bonus scripts)
         run: |

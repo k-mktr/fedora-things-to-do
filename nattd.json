@@ -971,9 +971,9 @@
                 "install_nomachine": {
                     "name": "NoMachine",
                     "command": [
-                        "wget https://web9001.nomachine.com/download/9.1/Linux/nomachine_9.1.24_6_x86_64.rpm",
-                        "dnf install -y ./nomachine_9.1.24_6_x86_64.rpm",
-                        "rm -f ./nomachine_9.1.24_6_x86_64.rpm"
+                        "wget https://download.nomachine.com/download/10.3/Linux/nomachine-personal-edition_10.3.10_1_x86_64.rpm",
+                        "dnf install -y ./nomachine-personal-edition_10.3.10_1_x86_64.rpm",
+                        "rm -f ./nomachine-personal-edition_10.3.10_1_x86_64.rpm"
                     ],
                     "description": "A remote desktop software, that enables fast and secure access to your remote PC or desktop computer"
                 },
