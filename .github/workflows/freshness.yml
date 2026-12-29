@@ -24,8 +24,12 @@ jobs:
 
       - name: Run freshness check
         id: check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 check_freshness.py --report freshness-report.md | tee freshness-output.txt
+          args=""
+          if [ "${{ github.event_name }}" != "pull_request" ]; then args="--github"; fi
+          python3 check_freshness.py --report freshness-report.md $args | tee freshness-output.txt
           n_dead=$(grep -oP '(?<=🧟 )\d+(?= dead)' freshness-output.txt || echo 0)
           echo "dead=$n_dead" >> "$GITHUB_OUTPUT"
 
@@ -40,9 +44,3 @@ jobs:
           name: freshness-report
           path: freshness-report.md
           retention-days: 30
-
-      - name: Update stale-links issue
-        if: github.event_name != 'pull_request'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 check_freshness.py --report freshness-report.md --github

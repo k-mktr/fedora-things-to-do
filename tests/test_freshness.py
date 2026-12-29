@@ -119,6 +119,54 @@ class TestFlatpakApi(unittest.TestCase):
             self.assertEqual(cf.check_flatpak_id("org.x.X")[0], "dead")
 
 
+class TestGithubUpdate(unittest.TestCase):
+    """Issue automation: create/comment/close against a mocked GitHub API."""
+
+    def _fake_api(self, calls, issues, create_code=201):
+        def fake(repo, path, token, method="GET", payload=None):
+            calls.append((method, path, payload))
+            if path == "labels":
+                return 201, {}
+            if path.startswith("issues?labels="):
+                return 200, issues
+            if path == "issues" and method == "POST":
+                return create_code, ({"number": 42} if create_code == 201 else None)
+            return 201, {}
+        return fake
+
+    def _env(self):
+        return mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": "t"})
+
+    def test_skips_without_token(self):
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r", "GITHUB_TOKEN": ""}):
+            self.assertIsNone(cf.github_update(1, "report"))
+
+    def test_create_issue_when_dead_and_none_open(self):
+        calls = []
+        with self._env(), mock.patch.object(cf, "_gh_request",
+                                            side_effect=self._fake_api(calls, [], 201)):
+            self.assertEqual(cf.github_update(3, "report"), "created")
+        methods = [(m, p) for m, p, _ in calls]
+        self.assertIn(("POST", "issues"), methods)
+        self.assertIn("3 dead", calls[-1][2]["title"])
+
+    def test_comment_on_existing_issue(self):
+        calls = []
+        with self._env(), mock.patch.object(cf, "_gh_request",
+                                            side_effect=self._fake_api(calls, [{"number": 7}])):
+            self.assertEqual(cf.github_update(2, "report"), "commented")
+        self.assertIn(("POST", "issues/7/comments"), [(m, p) for m, p, _ in calls])
+
+    def test_close_issue_when_healthy(self):
+        calls = []
+        with self._env(), mock.patch.object(cf, "_gh_request",
+                                            side_effect=self._fake_api(calls, [{"number": 9}])):
+            self.assertEqual(cf.github_update(0, "report"), "closed")
+        self.assertIn(("PATCH", "issues/9"),
+                      [(m, p) for m, p, _ in calls])
+        self.assertEqual(calls[-1][2], {"state": "closed"})
+
+
 class TestReport(unittest.TestCase):
     def test_counts_and_lines(self):
         id_refs = {"org.a.A": ["cat/app1"], "org.b.B": ["cat/app2"]}
